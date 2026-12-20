@@ -84,27 +84,26 @@ pub struct Fan {
     pub target: u64,
 }
 
-/// Every `fan<N>_input`, ascending by N. Each fan keeps its own hardware limits.
+/// Every `fan<N>_input` in file-name order, like helper.sh's glob (fan10 sorts before fan2). Each fan keeps its own hardware limits.
 pub fn fans(dir: &Path) -> Vec<Fan> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
-    let mut indices: Vec<u64> = entries
+    let mut inputs: Vec<(String, String)> = entries
         .filter_map(|entry| {
             let name = entry.ok()?.file_name().into_string().ok()?;
             let digits = name.strip_prefix("fan")?.strip_suffix("_input")?;
+            let digits = digits.to_string();
             digits
                 .bytes()
                 .all(|b| b.is_ascii_digit())
-                .then(|| digits.parse().ok())
-                .flatten()
+                .then_some((name, digits))
         })
         .collect();
-    indices.sort_unstable();
-    indices.dedup();
-    indices
+    inputs.sort();
+    inputs
         .into_iter()
-        .map(|index| {
+        .map(|(_, index)| {
             let attr = |name: &str| dir.join(format!("fan{index}_{name}"));
             let label_path = attr("label");
             let label = if label_path.is_file() {
@@ -121,7 +120,7 @@ pub fn fans(dir: &Path) -> Vec<Fan> {
                 format!("Fan {index}")
             };
             Fan {
-                index,
+                index: index.parse().unwrap_or(0),
                 label,
                 rpm: unsigned(&attr("input"), 0),
                 min: unsigned(&attr("min"), DEFAULT_MIN),
@@ -156,7 +155,7 @@ pub fn sensors(dir: &Path) -> Sensors {
         }
         let label = text(&label_path).unwrap_or_default();
         let milli = text(&dir.join(format!("temp{index}_input")))
-            .and_then(|value| value.parse::<f64>().ok())
+            .and_then(|value| value.trim().parse::<f64>().ok())
             .unwrap_or(0.0);
         let celsius = Some(round1(milli / 1000.0));
         if label.contains("NAND") {
@@ -177,7 +176,7 @@ pub fn power_watts(dir: &Path) -> Option<f64> {
     let path = dir.join("power1_input");
     path.is_file().then(|| {
         let micro = text(&path)
-            .and_then(|value| value.parse::<f64>().ok())
+            .and_then(|value| value.trim().parse::<f64>().ok())
             .unwrap_or(0.0);
         micro / 1_000_000.0
     })

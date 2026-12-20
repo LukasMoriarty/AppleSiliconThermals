@@ -10,7 +10,10 @@ use json::Object;
 const USAGE: &str = "Usage: apple-silicon-thermals [get | set <rpm|auto>]";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         [] | ["get", ..] => {
@@ -108,7 +111,18 @@ fn get(paths: &Paths) -> String {
     // its own limits in `fans`, since they can differ (14" M1 Pro: 5798 and 6241 RPM).
     let fan_rpm = fans.iter().map(|fan| fan.rpm).max().unwrap_or(0);
     let fan_target = fans.iter().map(|fan| fan.target).max().unwrap_or(0);
-    let fan_min = fans.iter().map(|fan| fan.min).min().unwrap_or(DEFAULT_MIN);
+    // helper.sh treats a minimum of 0 as "not set yet", so a later fan replaces it.
+    let fan_min = if fans.is_empty() {
+        DEFAULT_MIN
+    } else {
+        fans.iter().fold(0, |lowest, fan| {
+            if lowest == 0 || fan.min < lowest {
+                fan.min
+            } else {
+                lowest
+            }
+        })
+    };
     let fan_max = fans.iter().map(|fan| fan.max).max().unwrap_or(DEFAULT_MAX);
     let fans_json = json::array(fans.iter().map(|fan| {
         Object::default()
@@ -124,10 +138,11 @@ fn get(paths: &Paths) -> String {
     let found = hwmon::sensors(&dir);
     // helper.sh prints a bare 0 for a sensor it did not find and one decimal otherwise.
     let celsius = |value: Option<f64>| value.map_or_else(|| "0".to_string(), |v| format!("{v:.1}"));
+    // Missing sensors count as 0, so all-negative readings give 0.0 as in helper.sh.
     let max_temp = [found.battery, found.regulator, found.wifi]
         .into_iter()
-        .flatten()
         .fold(found.nand.unwrap_or(0.0), |max, value| {
+            let value = value.unwrap_or(0.0);
             if value > max { value } else { max }
         });
     let power =

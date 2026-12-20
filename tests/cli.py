@@ -90,6 +90,21 @@ class Cli(unittest.TestCase):
         self.put(self.hw / 'name', 'other\n')
         self.assertEqual(self.run_cli('get').stdout, self.helper_get())
 
+    def test_get_matches_helper_sh_on_quirky_trees(self):
+        # A zero minimum is "unset" for helper.sh, so a later fan replaces it.
+        self.put(self.hw / 'fan1_min', '0\n')
+        self.assertEqual(self.run_cli('get').stdout, self.helper_get())
+        # Negative temperatures: missing sensors count as 0 in max_temp.
+        for name in ('temp2', 'temp3'):
+            (self.hw / f'{name}_label').unlink()
+            (self.hw / f'{name}_input').unlink()
+        self.put(self.hw / 'temp1_input', '-5000 \n')
+        self.assertEqual(self.run_cli('get').stdout, self.helper_get())
+        # Ten fans: helper.sh's glob lists fan10 before fan2.
+        for index in range(3, 11):
+            self.put(self.hw / f'fan{index}_input', f'{index}00\n')
+        self.assertEqual(self.run_cli('get').stdout, self.helper_get())
+
     def test_get_without_fan_control_support(self):
         self.env['AST_BROKER'] = str(self.root / 'absent')
         self.assertFalse(json.loads(self.run_cli('get').stdout)['fan_control_enabled'])
