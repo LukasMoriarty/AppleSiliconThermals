@@ -100,6 +100,10 @@ class Cli(unittest.TestCase):
             (self.hw / f'{name}_input').unlink()
         self.put(self.hw / 'temp1_input', '-5000 \n')
         self.assertEqual(self.run_cli('get').stdout, self.helper_get())
+        # awk reads nan and inf as 0; they must not reach the JSON.
+        self.put(self.hw / 'temp1_input', 'nan\n')
+        self.put(self.hw / 'power1_input', 'inf\n')
+        self.assertEqual(self.run_cli('get').stdout, self.helper_get())
         # Ten fans: helper.sh's glob lists fan10 before fan2.
         for index in range(3, 11):
             self.put(self.hw / f'fan{index}_input', f'{index}00\n')

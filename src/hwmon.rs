@@ -155,7 +155,7 @@ pub fn sensors(dir: &Path) -> Sensors {
         }
         let label = text(&label_path).unwrap_or_default();
         let milli = text(&dir.join(format!("temp{index}_input")))
-            .and_then(|value| value.trim().parse::<f64>().ok())
+            .and_then(|value| value.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
             .unwrap_or(0.0);
         let celsius = Some(round1(milli / 1000.0));
         if label.contains("NAND") {
@@ -176,7 +176,7 @@ pub fn power_watts(dir: &Path) -> Option<f64> {
     let path = dir.join("power1_input");
     path.is_file().then(|| {
         let micro = text(&path)
-            .and_then(|value| value.trim().parse::<f64>().ok())
+            .and_then(|value| value.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
             .unwrap_or(0.0);
         micro / 1_000_000.0
     })
