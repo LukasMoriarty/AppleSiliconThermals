@@ -4,3 +4,4 @@
 *~
 /target
 /bin
+__pycache__/
