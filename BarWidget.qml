@@ -33,6 +33,14 @@ BarWidget {
 
   property bool popupOpen: false
   readonly property string helperPath: Qt.resolvedUrl("helper.sh").toString().replace(/^file:\/\//, "")
+  readonly property string binPath: Qt.resolvedUrl("bin/apple-silicon-thermals").toString().replace(/^file:\/\//, "")
+
+  // Runs the Rust binary when it is installed in bin/, otherwise helper.sh, so a plain
+  // `omarchy plugin add` keeps working. Both print the same JSON and take the same arguments.
+  function backendCommand(args) {
+    return ["/bin/sh", "-c", 'bin="$1"; helper="$2"; shift 2; if [ -x "$bin" ]; then exec "$bin" "$@"; fi; exec "$helper" "$@"',
+            "ast", root.binPath, root.helperPath].concat(args)
+  }
 
   function snapSpeed(val) {
     var min = root.fanMin || 1199
@@ -107,7 +115,7 @@ BarWidget {
   Process {
     id: readProc
     property string buffer: ""
-    command: [root.helperPath, "get"]
+    command: root.backendCommand(["get"])
     stdout: SplitParser {
       onRead: function(line) {
         var str = String(line).trim()
@@ -129,7 +137,7 @@ BarWidget {
   Process {
     id: writeProc
     property string targetSpeed: "auto"
-    command: [root.helperPath, "set", targetSpeed]
+    command: root.backendCommand(["set", targetSpeed])
     onExited: function(code) {
       root.refresh()
     }

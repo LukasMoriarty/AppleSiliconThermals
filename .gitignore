@@ -2,3 +2,6 @@
 *.swp
 *.bak
 *~
+/target
+/bin
+__pycache__/

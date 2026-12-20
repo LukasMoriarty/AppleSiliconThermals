@@ -51,6 +51,16 @@ git clone https://github.com/LukasMoriarty/AppleSiliconThermals.git ~/.config/om
 omarchy plugin enable io.github.lukasmoriarty.applesiliconthermals right
 ```
 
+### Optional: Rust binary (this branch)
+
+On the `feature/rust-broker` branch the widget can use a Rust port of `helper.sh get` and `set` instead of the shell script. It is optional: without the binary the widget runs `helper.sh` exactly as before. Writes still go through the root broker below.
+
+```bash
+cd ~/.config/omarchy/plugins/io.github.lukasmoriarty.applesiliconthermals
+cargo build --release --locked
+install -Dm755 target/release/apple-silicon-thermals bin/apple-silicon-thermals
+```
+
 ---
 
 ## One-Time Setup for Manual Fan Control
