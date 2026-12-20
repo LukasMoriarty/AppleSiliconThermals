@@ -17,8 +17,39 @@ fn main() -> ExitCode {
             println!("{}", get(&Paths::from_env()));
             ExitCode::SUCCESS
         }
+        ["set"] => set("auto"),
+        ["set", target, ..] => set(target),
         _ => {
             eprintln!("{USAGE}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Same check as helper.sh and the sudoers rule: `auto` or a 4-digit RPM from 1000 to 7999.
+fn valid_target(target: &str) -> bool {
+    target == "auto"
+        || matches!(target.as_bytes(), [b'1'..=b'7', rest @ ..] if rest.len() == 3 && rest.iter().all(u8::is_ascii_digit))
+}
+
+/// Writes go through the root broker via sudo; the broker clamps the RPM to each fan's range.
+fn set(target: &str) -> ExitCode {
+    if !valid_target(target) {
+        eprintln!("Error: Invalid target '{target}'. Specify a 4-digit RPM or 'auto'.");
+        return ExitCode::FAILURE;
+    }
+    if !broker::installed() {
+        eprintln!(
+            "Error: Root broker {} is not installed. Run the one-time system setup from README.",
+            broker::PATH
+        );
+        return ExitCode::FAILURE;
+    }
+    match broker::run(target) {
+        Ok(0) => ExitCode::SUCCESS,
+        Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
+        Err(err) => {
+            eprintln!("Error: failed to run sudo: {err}");
             ExitCode::FAILURE
         }
     }
@@ -152,6 +183,18 @@ mod tests {
             "{out}"
         );
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn target_matches_the_sudoers_pattern() {
+        for good in ["auto", "1000", "1199", "7999", "4000"] {
+            assert!(valid_target(good), "{good}");
+        }
+        for bad in [
+            "", "0", "999", "8000", "12345", "4e03", "-4000", "Auto", "auto ", "1 99",
+        ] {
+            assert!(!valid_target(bad), "{bad}");
+        }
     }
 
     #[test]
