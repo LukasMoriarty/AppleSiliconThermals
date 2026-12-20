@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 mod broker;
+mod hwmon;
 mod json;
 
 use std::process::ExitCode;
