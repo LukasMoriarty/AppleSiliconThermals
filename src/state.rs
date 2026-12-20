@@ -169,11 +169,14 @@ fn release_command() -> String {
     format!("/usr/bin/sudo -n {} auto", broker::PATH)
 }
 
+// Wanted by default.target, not graphical-session.target: the loop only reads sysfs and calls the
+// root broker, so it must run from boot and across logout (the user manager lingers). Without the
+// session dependency the SMC firmware never gets the fan between a logout and the next login.
+// Restart=on-failure with RestartSec=2 keeps retrying if macsmc_hwmon is not ready at early boot.
 pub fn unit_text(binary: &Path) -> String {
     format!(
         "[Unit]\n\
          Description=AppleSiliconThermals temperature fan curve\n\
-         PartOf=graphical-session.target\n\
          \n\
          [Service]\n\
          Type=simple\n\
@@ -183,7 +186,7 @@ pub fn unit_text(binary: &Path) -> String {
          RestartSec=2\n\
          \n\
          [Install]\n\
-         WantedBy=graphical-session.target\n",
+         WantedBy=default.target\n",
         systemd_word(binary),
         release_command()
     )
@@ -200,6 +203,7 @@ mod tests {
         assert!(unit.contains(
             "ExecStopPost=/usr/bin/sudo -n /usr/local/libexec/apple-silicon-fan-control auto\n"
         ));
-        assert!(unit.contains("\nWantedBy=graphical-session.target\n"));
+        assert!(unit.contains("\nWantedBy=default.target\n"));
+        assert!(!unit.contains("graphical-session"));
     }
 }

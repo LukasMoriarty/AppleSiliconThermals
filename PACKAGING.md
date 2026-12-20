@@ -113,7 +113,7 @@ first-party Omarchy mx-mac integration.
 ## Updates and rollback
 
 The widget compares `get.version` with `release.env` and asks for setup when they
-differ. Setup replaces the binary atomically and only restarts an existing active
+differ. Setup replaces the binary atomically and regenerates and restarts an enabled
 curve unit. It does not enable Curve on a new install.
 
 For rollback, first run `bin/apple-silicon-thermals set auto`, then restore the

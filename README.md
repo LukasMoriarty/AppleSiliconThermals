@@ -118,9 +118,15 @@ bin/apple-silicon-thermals curve off
 ```
 
 `curve on` creates and enables `applesiliconthermals-curve.service` under your
-systemd user configuration. It starts with the graphical session and stops with
-that session. It runs independently of the widget, so a shell reload does not
-interrupt the curve. `curve run` is reserved for systemd.
+systemd user configuration, wanted by `default.target`. It starts when your user
+manager starts and does not depend on the graphical session, so the curve keeps
+running at the login screen and after logout. For that, the user manager must
+outlive your sessions: run `loginctl enable-linger "$USER"` once (without linger
+it starts at first login and stops after the last logout, and the unit's
+release hands the fans to firmware). Running `curve on` again migrates an older
+install from `graphical-session.target.wants`. The unit retries every two seconds
+if the SMC hwmon driver is not ready yet at boot. The curve runs
+independently of the widget, so a shell reload does not interrupt it. `curve run` is reserved for systemd.
 
 The unit's binary-independent `ExecStopPost` releases fans on stop or crash through
 the broker's `auto`, which rewrites the current target, clamped to the fan's range,
@@ -131,8 +137,8 @@ A failed hardware write exits the service so the release handler runs.
 An invalid configuration or missing/implausible sensor releases control to firmware
 until readings recover. Three consecutive firmware target overrides cause release
 and a 60-second retry delay. Removing the binary also makes the loop release and
-exit. Status older than six seconds is ignored. Runtime mode records are cleared
-at logout; an out-of-band manual setting cannot be inferred reliably from the SMC
+exit. Status older than six seconds is ignored. Runtime mode records live in the
+runtime directory and are cleared when your user manager stops; an out-of-band manual setting cannot be inferred reliably from the SMC
 target alone, so Auto in the widget describes this helper's tracked state.
 
 Configuration: `${XDG_CONFIG_HOME:-~/.config}/applesiliconthermals/curve.conf`.

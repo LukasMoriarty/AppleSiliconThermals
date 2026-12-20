@@ -62,6 +62,10 @@ echo "$SHA256  $tmp" | sha256sum -c -
 chmod 755 "$tmp"
 mv -f "$tmp" "$BIN"
 
+if systemctl --user is-enabled --quiet "$UNIT" 2> /dev/null; then
+  echo "   Regenerating the unit so it runs from boot (migrates older installs)..."
+  "$BIN" curve on || echo "   Warning: could not regenerate the curve unit; switch to Curve in the widget." >&2
+fi
 # try-restart exits 5 when the unit does not exist.
 if systemctl --user cat "$UNIT" > /dev/null 2>&1; then
   echo "   Restarting the temperature curve service on the new binary..."

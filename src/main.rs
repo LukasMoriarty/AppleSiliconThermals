@@ -295,7 +295,9 @@ fn curve_on(paths: &Paths) -> Result {
     )
     .map_err(text)?;
     state::systemctl(&["daemon-reload"])?;
-    state::systemctl(&["enable", "--now", state::UNIT])?;
+    // reenable drops the graphical-session.target.wants link left by older installs.
+    state::systemctl(&["reenable", state::UNIT])?;
+    state::systemctl(&["start", state::UNIT])?;
     state::set_manual(false).map_err(text)?;
     println!(
         "Temperature curve on: {} {}-{} C",

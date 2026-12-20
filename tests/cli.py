@@ -92,7 +92,11 @@ class Cli(unittest.TestCase):
         data = json.loads(self.run_cli('get').stdout)
         self.assertEqual(data['curve'], {'sensor': 'Charge Regulator Temp', 'low': 50, 'high': 75})
         unit = (self.root / 'config/systemd/user/applesiliconthermals-curve.service').read_text()
-        self.assertIn('PartOf=graphical-session.target', unit)
+        self.assertNotIn('graphical-session', unit)
+        self.assertIn('WantedBy=default.target\n', unit)
+        log = (self.root / 'systemctl.log').read_text()
+        self.assertIn('--user reenable applesiliconthermals-curve.service', log)
+        self.assertIn('--user start applesiliconthermals-curve.service', log)
         self.assertIn('ExecStopPost=/usr/bin/sudo -n /usr/local/libexec/apple-silicon-fan-control auto\n',
                       unit)
         self.run_cli('set', '4000')
